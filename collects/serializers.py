@@ -65,3 +65,14 @@ class PaymentCreateSerializer(serializers.ModelSerializer):
     class Meta:
         model = Payment
         fields = ("amount",)
+
+
+class CollectShortSerializer(serializers.ModelSerializer):
+    author = serializers.StringRelatedField(read_only=True)
+    total_amount = serializers.IntegerField(read_only=True)
+    unique_donators = serializers.IntegerField(read_only=True)
+
+    class Meta:
+        model = Collect
+        fields = ("id", "name", "occasion", "author",
+                  "total_amount", "unique_donators")

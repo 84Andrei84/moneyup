@@ -1,9 +1,16 @@
+from django.core.cache import cache
+from django.db.models import Count, Sum, Value
+from django.db.models.functions import Coalesce
 from django.shortcuts import get_object_or_404
-from rest_framework import viewsets
 
-from .models import Collect
+from rest_framework import status, viewsets
+from rest_framework.decorators import action
+from rest_framework.response import Response
+
+from .models import Collect, Subscription
 from .serializers import (
     CollectReadSerializer,
+    CollectShortSerializer,
     CollectWriteSerializer,
     PaymentCreateSerializer,
 )
@@ -20,6 +27,37 @@ class CollectViewSet(viewsets.ModelViewSet):
             return CollectReadSerializer
         return CollectWriteSerializer
 
+    @action(detail=False)
+    def top(self, request):
+        """Топ сборов по донаторам и сумме. Кэшируется на 5 минут."""
+        data = cache.get("top_collects")
+        if data is None:
+            top = (
+                Collect.objects.annotate(
+                    total_amount=Coalesce(
+                        Sum("payments__amount"), Value(0),
+                    ),
+                    unique_donators=Count("payments__payer", distinct=True),
+                )
+                .select_related("author")
+                .order_by("-unique_donators", "-total_amount")[:10]
+            )
+            data = CollectShortSerializer(top, many=True).data
+            cache.set("top_collects", data, 60 * 5)
+        return Response(data)
+
+    @action(detail=True, methods=["post"])
+    def subscribe(self, request, pk=None):
+        """Подписка текущего пользователя на чужой сбор."""
+        collect = self.get_object()
+        if collect.author == request.user:
+            return Response(
+                {"detail": "Нельзя подписаться на свой сбор."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        Subscription.objects.get_or_create(user=request.user, collect=collect)
+        return Response(status=status.HTTP_201_CREATED)
+
 
 class PaymentViewSet(viewsets.ModelViewSet):
     """Платежи в рамках сбора."""
@@ -32,4 +70,4 @@ class PaymentViewSet(viewsets.ModelViewSet):
 
     def perform_create(self, serializer):
         collect = get_object_or_404(Collect, pk=self.kwargs["collect_pk"])
-        serializer.save(payer=self.context["request"].user, collect=collect)
+        serializer.save(payer=self.request.user, collect=collect)

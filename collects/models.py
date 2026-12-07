@@ -1,5 +1,8 @@
 from django.conf import settings
+from django.core.cache import cache
 from django.db import models
+from django.db.models.signals import post_save
+from django.dispatch import receiver
 
 
 class Collect(models.Model):
@@ -83,3 +86,40 @@ class Payment(models.Model):
 
     def __str__(self):
         return f"{self.payer} — {self.amount} ₽ к «{self.collect}»"
+
+
+class Subscription(models.Model):
+    """Подписка пользователя на чужой сбор."""
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="subscriptions",
+        verbose_name="Подписчик",
+    )
+    collect = models.ForeignKey(
+        Collect,
+        on_delete=models.CASCADE,
+        related_name="subscriptions",
+        verbose_name="Сбор",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "Подписка"
+        verbose_name_plural = "Подписки"
+        constraints = [
+            models.UniqueConstraint(
+                fields=("user", "collect"),
+                name="unique_subscription",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.user} → {self.collect}"
+
+
+@receiver(post_save, sender=Payment)
+def clear_top_cache(sender, instance, **kwargs):
+    """Новый платёж меняет топ — кэш сбрасываем."""
+    cache.delete("top_collects")
