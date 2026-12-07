@@ -1,3 +1,85 @@
+from django.conf import settings
 from django.db import models
 
-# Create your models here.
+
+class Collect(models.Model):
+    """Групповой сбор."""
+
+    class Occasion(models.TextChoices):
+        BIRTHDAY = "birthday", "День рождения"
+        WEDDING = "wedding", "Свадьба"
+        CHRISTMAS_TREE = "christmas_tree", "Сбор на ёлку"
+        CHARITY = "charity", "Благотворительность"
+        OTHER = "other", "Другое"
+
+    author = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="collects",
+        verbose_name="Автор",
+    )
+    name = models.CharField("Название", max_length=100)
+    occasion = models.CharField(
+        "Повод",
+        max_length=20,
+        choices=Occasion.choices,
+        default=Occasion.OTHER,
+    )
+    description = models.TextField("Описание")
+    cover = models.ImageField(
+        "Обложка",
+        upload_to="covers/",
+        null=True,
+        blank=True,
+    )
+    end_datetime = models.DateTimeField("Дата и время окончания")
+    target_amount = models.PositiveIntegerField(
+        "Целевая сумма",
+        null=True,
+        blank=True,
+        help_text="Оставьте пустым, если суммы нет",
+    )
+    created_at = models.DateTimeField("Создан", auto_now_add=True)
+
+    class Meta:
+        verbose_name = "Сбор"
+        verbose_name_plural = "Сборы"
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return self.name
+
+    @property
+    def collected_amount(self):
+        return sum(p.amount for p in self.payments.all())
+
+    @property
+    def count_donators(self):
+        return self.payments.values("payer").distinct().count()
+
+
+class Payment(models.Model):
+    """Платёж в рамках сбора."""
+
+    collect = models.ForeignKey(
+        Collect,
+        on_delete=models.CASCADE,
+        related_name="payments",
+        verbose_name="Сбор",
+    )
+    payer = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="payments",
+        verbose_name="Плативший",
+    )
+    amount = models.PositiveIntegerField("Сумма")
+    created_at = models.DateTimeField("Дата платежа", auto_now_add=True)
+
+    class Meta:
+        verbose_name = "Платёж"
+        verbose_name_plural = "Платежи"
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"{self.payer} — {self.amount} ₽ к «{self.collect}»"
