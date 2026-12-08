@@ -1,3 +1,5 @@
+from django.utils import timezone
+
 from rest_framework import serializers
 
 from .models import Collect, Payment
@@ -58,6 +60,20 @@ class CollectWriteSerializer(serializers.ModelSerializer):
         validated_data["author"] = self.context["request"].user
         return super().create(validated_data)
 
+    def validate_end_datetime(self, value):
+        if value <= timezone.now():
+            raise serializers.ValidationError(
+                "Дата окончания должна быть в будущем.",
+            )
+        return value
+
+    def validate_target_amount(self, value):
+        if value is not None and value <= 0:
+            raise serializers.ValidationError(
+                "Целевая сумма должна быть больше нуля.",
+            )
+        return value
+
 
 class PaymentCreateSerializer(serializers.ModelSerializer):
     """Платёж для создания."""
@@ -65,6 +81,13 @@ class PaymentCreateSerializer(serializers.ModelSerializer):
     class Meta:
         model = Payment
         fields = ("amount",)
+
+    def validate_amount(self, value):
+        if value <= 0:
+            raise serializers.ValidationError(
+                "Сумма платежа должна быть больше нуля.",
+            )
+        return value
 
 
 class CollectShortSerializer(serializers.ModelSerializer):
@@ -74,5 +97,11 @@ class CollectShortSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Collect
-        fields = ("id", "name", "occasion", "author",
-                  "total_amount", "unique_donators")
+        fields = (
+            "id",
+            "name",
+            "occasion",
+            "author",
+            "total_amount",
+            "unique_donators",
+        )

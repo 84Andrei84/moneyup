@@ -5,6 +5,7 @@ from django.shortcuts import get_object_or_404
 
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
+from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
 from .models import Collect, Subscription
@@ -46,7 +47,7 @@ class CollectViewSet(viewsets.ModelViewSet):
             cache.set("top_collects", data, 60 * 5)
         return Response(data)
 
-    @action(detail=True, methods=["post"])
+    @action(detail=True, methods=["post"], permission_classes=[IsAuthenticated])
     def subscribe(self, request, pk=None):
         """Подписка текущего пользователя на чужой сбор."""
         collect = self.get_object()
