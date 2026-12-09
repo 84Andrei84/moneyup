@@ -4,6 +4,7 @@ from django.db import models
 from django.db.models.signals import post_save
 from django.dispatch import receiver
 from django.db.models.signals import post_delete
+from collects.tasks import send_collect_created_email, send_payment_email
 
 
 class Collect(models.Model):
@@ -131,3 +132,15 @@ def delete_cover_file(sender, instance, **kwargs):
     """Удаляем файл обложки с диска вместе с записью."""
     if instance.cover:
         instance.cover.delete(save=False)
+
+
+@receiver(post_save, sender=Collect)
+def notify_author_about_collect(sender, instance, created, **kwargs):
+    if created:
+        send_collect_created_email.delay(instance.pk)
+
+
+@receiver(post_save, sender=Payment)
+def notify_donor_about_payment(sender, instance, created, **kwargs):
+    if created:
+        send_payment_email.delay(instance.pk)
