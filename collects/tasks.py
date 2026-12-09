@@ -6,7 +6,10 @@ from django.core.mail import send_mail
 def send_collect_created_email(collect_id):
     from collects.models import Collect
 
-    collect = Collect.objects.get(pk=collect_id)
+    try:
+        collect = Collect.objects.get(pk=collect_id)
+    except Collect.DoesNotExist:
+        return
     send_mail(
         subject=f"Сбор «{collect.name}» создан",
         message=(
@@ -14,8 +17,7 @@ def send_collect_created_email(collect_id):
             f"{collect.author.get_full_name() or collect.author.username}!\n\n"
             f"Ваш групповой сбор «{collect.name}» успешно создан.\n"
             f"Повод: {collect.get_occasion_display()}\n"
-            f"Планируемая сумма: "
-            f"{collect.target_amount if collect.target_amount else 'без верхней границы'}\n"
+            f"Планируемая сумма: {collect.target_amount or 'без верхней границы'}\n"
         ),
         from_email=None,
         recipient_list=[collect.author.email],
@@ -27,7 +29,10 @@ def send_collect_created_email(collect_id):
 def send_payment_email(payment_id):
     from collects.models import Payment
 
-    payment = Payment.objects.get(pk=payment_id)
+    try:
+        payment = Payment.objects.get(pk=payment_id)
+    except Payment.DoesNotExist:
+        return
     send_mail(
         subject=f"Платёж по сбору «{payment.collect.name}» отправлен",
         message=(

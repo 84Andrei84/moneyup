@@ -126,6 +126,12 @@ def clear_top_cache(sender, instance, **kwargs):
     cache.delete("top_collects")
 
 
+@receiver(post_delete, sender=Payment)
+def clear_top_cache_on_delete(sender, instance, **kwargs):
+    """Удаление платежа тоже меняет топ — кэш сбрасываем."""
+    cache.delete("top_collects")
+
+
 @receiver(post_delete, sender=Collect)
 def delete_cover_file(sender, instance, **kwargs):
     """Удаляем файл обложки с диска вместе с записью."""

@@ -20,8 +20,12 @@ class CollectReadSerializer(serializers.ModelSerializer):
 
     author = serializers.StringRelatedField(read_only=True)
     occasion = serializers.CharField(source="get_occasion_display", read_only=True)
-    collected_amount = serializers.IntegerField(read_only=True)
-    count_donators = serializers.IntegerField(read_only=True)
+    collected_amount = serializers.IntegerField(
+        source="collected_sum", read_only=True,
+    )
+    count_donators = serializers.IntegerField(
+        source="donators_count", read_only=True,
+    )
     payments = PaymentReadSerializer(many=True, read_only=True)
 
     class Meta:

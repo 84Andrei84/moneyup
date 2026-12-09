@@ -5,7 +5,7 @@ from django.shortcuts import get_object_or_404
 
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.permissions import IsAuthenticated, IsAuthenticatedOrReadOnly
 from rest_framework.response import Response
 
 from .models import Collect, Subscription
@@ -20,11 +20,13 @@ from .serializers import (
 class CollectViewSet(viewsets.ModelViewSet):
     """CRUD для сборов."""
 
+    permission_classes = (IsAuthenticatedOrReadOnly,)
+
     def get_queryset(self):
         qs = Collect.objects.select_related("author").annotate(
-            collected_amount=Coalesce(Sum("payments__amount"), Value(0)),
-            count_donators=Count("payments__payer", distinct=True),
-        )
+            collected_sum=Coalesce(Sum("payments__amount"), Value(0)),
+            donators_count=Count("payments__payer", distinct=True),
+        ).order_by("-created_at")
         if self.action == "retrieve":
             qs = qs.prefetch_related("payments")
         return qs
@@ -68,6 +70,7 @@ class PaymentViewSet(viewsets.ModelViewSet):
     """Платежи в рамках сбора."""
 
     serializer_class = PaymentCreateSerializer
+    permission_classes = (IsAuthenticatedOrReadOnly,)
 
     def get_queryset(self):
         collect = get_object_or_404(Collect, pk=self.kwargs["collect_pk"])
