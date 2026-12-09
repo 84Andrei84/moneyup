@@ -21,7 +21,13 @@ class CollectViewSet(viewsets.ModelViewSet):
     """CRUD для сборов."""
 
     def get_queryset(self):
-        return Collect.objects.prefetch_related("payments")
+        qs = Collect.objects.select_related("author").annotate(
+            collected_amount=Coalesce(Sum("payments__amount"), Value(0)),
+            count_donators=Count("payments__payer", distinct=True),
+        )
+        if self.action == "retrieve":
+            qs = qs.prefetch_related("payments")
+        return qs
 
     def get_serializer_class(self):
         if self.action in ("list", "retrieve"):
@@ -35,9 +41,7 @@ class CollectViewSet(viewsets.ModelViewSet):
         if data is None:
             top = (
                 Collect.objects.annotate(
-                    total_amount=Coalesce(
-                        Sum("payments__amount"), Value(0),
-                    ),
+                    total_amount=Coalesce(Sum("payments__amount"), Value(0)),
                     unique_donators=Count("payments__payer", distinct=True),
                 )
                 .select_related("author")
@@ -67,7 +71,7 @@ class PaymentViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         collect = get_object_or_404(Collect, pk=self.kwargs["collect_pk"])
-        return collect.payments.all()
+        return collect.payments.select_related("payer")
 
     def perform_create(self, serializer):
         collect = get_object_or_404(Collect, pk=self.kwargs["collect_pk"])

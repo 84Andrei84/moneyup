@@ -1,9 +1,8 @@
 from django.conf import settings
 from django.core.cache import cache
 from django.db import models
-from django.db.models.signals import post_save
+from django.db.models.signals import post_delete, post_save
 from django.dispatch import receiver
-from django.db.models.signals import post_delete
 from collects.tasks import send_collect_created_email, send_payment_email
 
 
